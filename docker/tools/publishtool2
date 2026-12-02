@@ -1,0 +1,4 @@
+#! /bin/bash
+set -e -o pipefail
+
+java -jar /usr/local/lib/publishtool2.jar $@
