@@ -52,7 +52,6 @@ WORKDIR /root
 
 COPY lib/kabtool.jar /usr/local/lib
 COPY lib/publishtool.jar /usr/local/lib
-COPY lib/publishtool2.jar /usr/local/lib
 COPY lib/wp-importer.jar /usr/local/lib/
 COPY tools/* /usr/local/bin/
 
@@ -78,8 +77,7 @@ RUN java -version && \
     npm -v && \
     mvn -v; \
     chmod 755 /usr/local/bin/load_secrets.sh /usr/local/bin/kabtool \
-              /usr/local/bin/publishtool /usr/local/bin/publishtool2 \
-              /usr/local/bin/kos_*
+              /usr/local/bin/publishtool /usr/local/bin/kos_*
 
 # Install Cross-Compilation Tools for Native development
 ARG KOS_NATIVE_ARCH

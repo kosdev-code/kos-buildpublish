@@ -56,7 +56,7 @@ function publish_artifact() {
       publishtool -a "${ARTSTORE_APIKEY}" -n "${ID}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} "${FILENAME}"
     else
       echo "Publishing against KOS Studio 2 server."
-      publishtool2 --server="$PUBLISH_SERVER" -a "${ARTSTORE_APIKEY}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} "${FILENAME}"
+      publishtool --server="$PUBLISH_SERVER" -a "${ARTSTORE_APIKEY}" -n "${ID}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} "${FILENAME}"
     fi
     echo
   fi
@@ -168,20 +168,20 @@ function publish_artifact_per_configfile() {
   local STUDIO2_SERVER="wss://studio2.kosdev.com"
   local PUBLISH_SERVER
 
-  # if the studio 2 flag is set, then use the studio 2 server
-  if jq -e '.studio2' "${CFGFILE}" >/dev/null 2>&1; then
-    PUBLISH_SERVER="${STUDIO2_SERVER}"
+  # if the studio 2 flag is set, then use the studio 2 server 
+  if jq -e '.studio2' "${CFGFILE}" > /dev/null 2>&1; then
+      PUBLISH_SERVER="${STUDIO2_SERVER}"
   fi
 
   # if publish server not set zero out var
   if [[ "$PUBLISH_SERVER" == "null" ]]; then
     PUBLISH_SERVER=""
   else
-    if [[ "$PUBLISH_SERVER" == "$STUDIO2_SERVER" ]]; then
-      echo "publishing to studio 2 server."
-    else
-      echo "publishing to studio 1 server."
-    fi
+	if [[ "$PUBLISH_SERVER" == "$STUDIO2_SERVER" ]]; then
+	  echo "publishing to studio 2 server."
+	else
+	  echo "publishing to studio 1 server."
+	fi
   fi
 
   # for each artifact
