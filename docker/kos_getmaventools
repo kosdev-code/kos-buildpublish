@@ -1,0 +1,158 @@
+#! /bin/bash
+#
+# kos_getmaventools
+#
+# Downloads kabtool.jar, publishtool.jar and publishtool2.jar from the kos.public
+# maven repository into lib/ using curl.
+#
+# Why not `mvn dependency:copy`?  maven-dependency-plugin (3.7+) reads the artifact
+# descriptor (the artifact's pom AND its parent pom chain) before it fetches the jar.
+# The parent poms of these tool artifacts are not published, so maven fails even
+# though only the jar is needed.  Here we resolve the (timestamped) SNAPSHOT jar
+# through maven-metadata.xml and fetch just the jar.
+#
+#
+# Optional overrides:
+#   KOS_MAVEN_REPO_URL   repository base url
+
+set -euo pipefail
+
+THIS_SCRIPT=$(realpath "$0")
+THIS_SCRIPT_DIR=$(dirname "$THIS_SCRIPT")
+
+REPO_URL="${KOS_MAVEN_REPO_URL:-https://kondra.mycloudrepo.io/public/repositories/kos-public}"
+REPO_URL="${REPO_URL%/}"
+LIB_DIR="${THIS_SCRIPT_DIR}/lib"
+
+# groupId:artifactId:version:destFileName
+ARTIFACTS=(
+  "com.kosdev.kos.studio.v2:studio.v2.client.tools.kabtool:0.0.0-SNAPSHOT:kabtool.jar"
+  "com.kosdev.kos.studio.v1:studio.v1.client.tools.publishtool:0.0.0-SNAPSHOT:publishtool.jar"
+  "com.kosdev.kos.studio.v2:studio.v2.client.tools.publishtool:0.0.0-SNAPSHOT:publishtool2.jar"
+)
+
+WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/kos_getmaventools.XXXXXX")
+trap 'rm -rf "$WORK_DIR"' EXIT
+# curl config file keeps the password off the process list
+CURL_CONF="${WORK_DIR}/curl.conf"
+: >"$CURL_CONF"
+chmod 600 "$CURL_CONF"
+
+die() {
+  echo "error: $*" >&2
+  exit 1
+}
+
+curl_escape() {
+  printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+}
+
+# fetch URL [OUTFILE]  -> body on stdout, or written to OUTFILE
+fetch() {
+  local url="$1" out="${2:-}"
+  if [ -n "$out" ]; then
+    curl -K "$CURL_CONF" --fail --silent --show-error --location --retry 3 -o "$out" "$url"
+  else
+    curl -K "$CURL_CONF" --fail --silent --show-error --location --retry 3 "$url"
+  fi
+}
+
+# first <tag>value</tag> on stdin
+xml_value() {
+  sed -n "/<$1>/{s:.*<$1>\\(.*\\)</$1>.*:\\1:p;q;}" | tr -d ' \t\r'
+}
+
+# resolve_jar_filename META_URL ARTIFACT_ID VERSION -> file name of the jar in the repo
+resolve_jar_filename() {
+  local meta_url="$1" artifact_id="$2" version="$3" meta normalized value ts bn
+
+  if [[ "$version" != *-SNAPSHOT ]]; then
+    echo "${artifact_id}-${version}.jar"
+    return 0
+  fi
+
+  if ! meta=$(fetch "$meta_url" 2>/dev/null); then
+    echo "  no snapshot metadata at ${meta_url}; trying non-unique snapshot file name" >&2
+    echo "${artifact_id}-${version}.jar"
+    return 0
+  fi
+
+  # one tag per line, whatever the original formatting was
+  normalized=$(printf '%s\n' "$meta" | awk '{ gsub(/></, ">\n<"); print }')
+
+  # preferred: the jar entry (no classifier) in <snapshotVersions>
+  value=$(printf '%s\n' "$normalized" | awk '
+    function tagval(l, t,   s) {
+      s = l
+      sub(".*<" t ">", "", s)
+      sub("</" t ">.*", "", s)
+      gsub(/^[ \t\r]+|[ \t\r]+$/, "", s)
+      return s
+    }
+    /<snapshotVersion>/ { inblk = 1; ext = ""; cls = ""; v = "" }
+    inblk && /<extension>/  { ext = tagval($0, "extension") }
+    inblk && /<classifier>/ { cls = tagval($0, "classifier") }
+    inblk && /<value>/      { v = tagval($0, "value") }
+    /<\/snapshotVersion>/ {
+      if (inblk && ext == "jar" && cls == "" && v != "") { print v; exit }
+      inblk = 0
+    }
+  ')
+
+  # fallback: <snapshot><timestamp/><buildNumber/></snapshot>
+  if [ -z "$value" ]; then
+    ts=$(printf '%s\n' "$normalized" | xml_value timestamp)
+    bn=$(printf '%s\n' "$normalized" | xml_value buildNumber)
+    if [ -n "$ts" ] && [ -n "$bn" ]; then
+      value="${version%-SNAPSHOT}-${ts}-${bn}"
+    fi
+  fi
+
+  [ -n "$value" ] || value="$version"
+  echo "${artifact_id}-${value}.jar"
+}
+
+verify_checksum() {
+  local url="$1" file="$2" expected="" actual=""
+  expected=$(fetch "${url}.sha1" 2>/dev/null | awk '{ print $1; exit }') || true
+  expected=$(printf '%s' "$expected" | tr 'A-F' 'a-f')
+  if [ -z "$expected" ]; then
+    echo "  (no .sha1 published, skipping checksum verification)"
+    return 0
+  fi
+  if command -v sha1sum >/dev/null 2>&1; then
+    actual=$(sha1sum "$file" | awk '{ print $1 }')
+  elif command -v shasum >/dev/null 2>&1; then
+    actual=$(shasum -a 1 "$file" | awk '{ print $1 }')
+  else
+    echo "  (no sha1sum/shasum available, skipping checksum verification)"
+    return 0
+  fi
+  [ "$actual" = "$expected" ] || die "sha1 mismatch for ${url} (expected ${expected}, got ${actual})"
+}
+
+download_artifact() {
+  local spec="$1" group artifact version dest group_path base_url jar_name url tmp
+  IFS=: read -r group artifact version dest <<<"$spec"
+
+  # (bash 3.2 keeps the backslash in ${group//./\/}, so use tr)
+  group_path=$(printf '%s' "$group" | tr . /)
+  base_url="${REPO_URL}/${group_path}/${artifact}/${version}"
+  jar_name=$(resolve_jar_filename "${base_url}/maven-metadata.xml" "$artifact" "$version")
+  url="${base_url}/${jar_name}"
+  tmp="${WORK_DIR}/${dest}"
+
+  echo "${group}:${artifact}:${version} -> lib/${dest}"
+  echo "  ${url}"
+  fetch "$url" "$tmp" || die "download failed: ${url} (check credentials / repository url)"
+
+  [ "$(head -c 2 "$tmp")" = "PK" ] || die "downloaded file is not a jar: ${url}"
+  verify_checksum "$url" "$tmp"
+
+  mv -f "$tmp" "${LIB_DIR}/${dest}"
+}
+
+mkdir -p "$LIB_DIR"
+for spec in "${ARTIFACTS[@]}"; do
+  download_artifact "$spec"
+done

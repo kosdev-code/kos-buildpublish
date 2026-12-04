@@ -14,7 +14,7 @@ if [ ! -d "$THIS_SCRIPT_DIR/lib" ]; then
 fi
 
 # get kabtool, studio 1 publishtool, and studio 2 publishtool (as publishtool2.jar)
-mvn -B -f "${THIS_SCRIPT_DIR}/pom.xml" dependency:copy -U
+"${THIS_SCRIPT_DIR}/kos_getmaventools"
 
 # download the wp-importer from azure
 if [ ! -f lib/wp-importer.jar ]; then
