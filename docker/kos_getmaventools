@@ -12,6 +12,7 @@
 # through maven-metadata.xml and fetch just the jar.
 #
 #
+#
 # Optional overrides:
 #   KOS_MAVEN_REPO_URL   repository base url
 
