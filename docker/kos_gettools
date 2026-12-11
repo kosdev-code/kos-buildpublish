@@ -5,7 +5,7 @@ THIS_SCRIPT_DIR=$(dirname "$THIS_SCRIPT")
 
 set -e
 
-# downloads binaries that are regularly updated from our artifact repository
+## Get binaries from maven repo
 pushd "${THIS_SCRIPT_DIR}"
 
 # get kabtool, studio 1 publishtool, and studio 2 publishtool (as publishtool2.jar)
