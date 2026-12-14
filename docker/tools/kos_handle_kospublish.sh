@@ -129,7 +129,7 @@ ARTIFACTSTORE="$(jq -r ".artifactstore" "${KOSPUBLISH_FILE}")"
 STUDIO2="$(jq -r ".studio2" "${KOSPUBLISH_FILE}")"
 
 # sanity checks
-if [[ "$ID" == "null" || "$KAB" == "null" || "$ARTIFACTSTORE" == "null" ]]; then
+if [[ "$KAB" == "null" || "$ARTIFACTSTORE" == "null" ]]; then
   echo "$PROGNAME ERROR: null field in kospublish file [ id=$ID, kab=$KAB, artifactstore=$ARTIFACTSTORE ]"
   exit 1
 fi

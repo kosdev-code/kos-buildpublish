@@ -116,12 +116,21 @@ function get_filename() {
 
 # Given an artifact name and KAB file, this function determines the remote filename that should be published
 function getRemoteFilename() {
-  local ARTIFACTNAME="$1"
+  local ARGARTIFACTNAME="$1"
   local KABFILE="$2"
 
   local KABVERSION
   local KABTAG
   local KABHASH
+  local ARTIFACTNAME
+
+  # Get the artifact name from the kab
+  ARTIFACTNAME=$(kabtool -l "${KABFILE}" | grep -m 1 "Name" | cut -d ':' -f2 | xargs)
+  # replace with artifact name if provided
+  if [[ "$ARGARTIFACTNAME" != "null" ]]; then
+    ARTIFACTNAME="$ARGARTIFACTNAME"
+  fi
+
   # get the version and the tag from the kabfile by using kabtool
   KABVERSION=$(kabtool -l "${KABFILE}" | grep -m 1 'Version' | cut -d ':' -f2)
   KABTAG=$(kabtool -l "${KABFILE}" | grep -m 1 'Tag' | cut -d ':' -f2)
