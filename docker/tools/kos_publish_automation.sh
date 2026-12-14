@@ -34,6 +34,8 @@ function publish_artifact() {
   local REPO="$4"
   local REMOTE_FILENAME="$5"
   local PUBLISH_SERVER="$6"
+  local UNRELEASABLE="$7" # Boolean for if this artifact is releasable or not
+  local UNRELEASABLE_FLAG
 
   ARTSTORE_FILENAME="$HOME/.kosbuild/artifactstores/${REPO}.json"
   # get the container and token
@@ -45,7 +47,13 @@ function publish_artifact() {
     unset IS_MARKETPLACE
   fi
 
-  echo "publish artifact: ${ID}, ${ART_QUALIFIER}, ${FILENAME}, ${REPO} ${REMOTE_FILENAME}"
+  if [ "$UNRELEASABLE" = "true" ]; then
+    UNRELEASABLE_FLAG="-u"
+  else
+    unset UNRELEASABLE_FLAG
+  fi
+
+  echo "publish artifact: ${ID}, ${ART_QUALIFIER}, ${FILENAME}, ${REPO} ${REMOTE_FILENAME} ${UNRELEASABLE_FLAG}"
 
   # default publish
   if [ "${ARTSTORE_APIKEY}" == "null" ]; then
@@ -56,7 +64,7 @@ function publish_artifact() {
       publishtool -a "${ARTSTORE_APIKEY}" -n "${ID}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} "${FILENAME}"
     else
       echo "Publishing against KOS Studio 2 server."
-      publishtool2 --server="$PUBLISH_SERVER" -a "${ARTSTORE_APIKEY}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} "${FILENAME}"
+      publishtool2 --server="$PUBLISH_SERVER" -a "${ARTSTORE_APIKEY}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} ${UNRELEASABLE_FLAG} "${FILENAME}"
     fi
     echo
   fi
@@ -116,20 +124,12 @@ function get_filename() {
 
 # Given an artifact name and KAB file, this function determines the remote filename that should be published
 function getRemoteFilename() {
-  local ARGARTIFACTNAME="$1"
+  local ARTIFACTNAME="$1"
   local KABFILE="$2"
 
   local KABVERSION
   local KABTAG
   local KABHASH
-  local ARTIFACTNAME
-
-  # Get the artifact name from the kab
-  ARTIFACTNAME=$(kabtool -l "${KABFILE}" | grep -m 1 "Name" | cut -d ':' -f2 | xargs)
-  # replace with artifact name if provided
-  if [[ "$ARGARTIFACTNAME" != "null" ]]; then
-    ARTIFACTNAME="$ARGARTIFACTNAME"
-  fi
 
   # get the version and the tag from the kabfile by using kabtool
   KABVERSION=$(kabtool -l "${KABFILE}" | grep -m 1 'Version' | cut -d ':' -f2)
@@ -195,10 +195,11 @@ function publish_artifact_per_configfile() {
 
   # for each artifact
   for i in $(eval echo "{0..$((ARTIFACT_COUNT - 1))}"); do
-    art_id=$(jq -r ".artifacts[$i].id" "${CFGFILE}")
+    art_name=$(jq -r ".artifacts[$i].id" "${CFGFILE}")
     art_filename=$(jq -r ".artifacts[$i].filename" "${CFGFILE}")
     art_artstore=$(jq -r ".artifacts[$i].artifactstore" "${CFGFILE}")
     art_qualifier=$(jq -r ".artifacts[$i].qualifier" "${CFGFILE}")
+    art_unreleasable=$(jq -r ".artifacts[$i].unreleasable" "${CFGFILE}")
     art_server=$(jq -r ".artifacts[$i].server" "${CFGFILE}")
     REMOTE_FILENAME="$(jq -r ".artifacts[$i].remote_filename" "${CFGFILE}")"
 
@@ -222,7 +223,7 @@ function publish_artifact_per_configfile() {
 
     echo
     echo "-- kos-publish --"
-    echo "$0 ${art_id} [${art_qualifier}] : ${art_filename}, ${art_artstore}"
+    echo "$0 ${art_name} [${art_qualifier}] : ${art_filename}, ${art_artstore} : unreleasable= ${art_unreleasable}"
     # getFilename populates FILE_TO_PUBLISH with the exact file we're going to publish
     get_filename "${art_filename}"
 
@@ -234,13 +235,20 @@ function publish_artifact_per_configfile() {
       fi
     fi
 
+    # Get the artifact name from the kab
+    ARTIFACT_NAME=$(kabtool -l "${FILE_TO_PUBLISH}" | grep -m 1 "Name" | cut -d ':' -f2 | xargs)
+    # replace with artifact name if provided
+    if [[ "$art_name" != "null" ]]; then
+      ARTIFACT_NAME="$art_name"
+    fi
+
     # determine the remote filename, populating REMOTE_FILENAME
-    [ "${REMOTE_FILENAME}" == "" ] && getRemoteFilename "${art_id}" "${FILE_TO_PUBLISH}"
+    [ "${REMOTE_FILENAME}" == "" ] && getRemoteFilename "${ARTIFACT_NAME}" "${FILE_TO_PUBLISH}"
 
     # upload the artifact to the repo
     kos_upload_artifact "${FILE_TO_PUBLISH}" "${art_artstore}" "${REMOTE_FILENAME}"
 
-    publish_artifact "${art_id}" "${art_qualifier}" "${FILE_TO_PUBLISH}" "${art_artstore}" "${REMOTE_FILENAME}" "${ART_PUBLISH_SERVER}"
+    publish_artifact "${ARTIFACT_NAME}" "${art_qualifier}" "${FILE_TO_PUBLISH}" "${art_artstore}" "${REMOTE_FILENAME}" "${ART_PUBLISH_SERVER}" "${art_unreleasable}"
   done
 
 }

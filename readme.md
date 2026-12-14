@@ -59,6 +59,8 @@ Each key is described below:
 
     artifact_fail_policy: [OPTIONAL, default: hard] When set to soft, the build automation will continue if the artifact file does not exist.  If set to hard, the automation will fail if the artifact to be published does not exist.
 
+    studio2: [OPTIONAL] A boolean that specifies that the artifacts are to be published for studio 2.0
+
     artifacts: Array which defines the artifacts to deploy to an artifact store and publish.
 
     artifacts.id: artifact identifier used for publishing to Studio Server
@@ -69,6 +71,7 @@ Each key is described below:
 
     artifacts.qualifier: [OPTIONAL]- qualifier used for publishing.  This defaults to "any" if not specified.
     artifacts.server: [OPTIONAL]- specifies the server to publish against used to point to studio2 server @ studiotwo.kosdev.com
+    artifacts.unreleasable: [optional] A boolean that specifies if this instance of this artifact is releasable, for instance a 1.0.x version shouldn't be released whereas a 1.0.0 should.
 
 You are welcome to extend this file as you see fit. Please prefix any additional fields you add with 'extra_' to maintain forwards compatibility.
 
