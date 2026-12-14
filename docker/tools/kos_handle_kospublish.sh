@@ -61,6 +61,8 @@ function publish_artifact() {
   local REPO="$4"
   local REMOTE_FILENAME="$5"
   local STUDIO2="$6"
+  local UNRELEASABLE="$7" # Boolean for if this artifact is releasable or not
+  local UNRELEASABLE_FLAG
 
   ARTSTORE_FILENAME="$HOME/.kosbuild/artifactstores/${REPO}.json"
   # get the container and token
@@ -72,7 +74,13 @@ function publish_artifact() {
     unset IS_MARKETPLACE
   fi
 
-  echo "publish artifact: ${ID}, ${ART_QUALIFIER}, ${FILENAME}, ${REPO} ${REMOTE_FILENAME}"
+  if [ "$UNRELEASABLE" = "true" ]; then
+    UNRELEASABLE_FLAG="-u"
+  else
+    unset UNRELEASABLE_FLAG
+  fi
+
+  echo "publish artifact: ${ID}, ${ART_QUALIFIER}, ${FILENAME}, ${REPO} ${REMOTE_FILENAME} ${UNRELEASABLE_FLAG}"
 
   local STUDIO2_SERVER="wss://studio2.kosdev.com"
 
@@ -85,7 +93,7 @@ function publish_artifact() {
       publishtool -a "${ARTSTORE_APIKEY}" -n "${ID}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} "${FILENAME}"
     else
       echo "Publishing against KOS Studio 2 server."
-      publishtool2 --server="$STUDIO2_SERVER" -a "${ARTSTORE_APIKEY}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} "${FILENAME}"
+      publishtool2 --server="$STUDIO2_SERVER" -a "${ARTSTORE_APIKEY}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} ${UNRELEASABLE_FLAG} "${FILENAME}"
     fi
     echo
   fi
@@ -127,9 +135,10 @@ KAB="$(jq -r ".kab" "${KOSPUBLISH_FILE}")"
 TAGS="$(jq -r ".tags // empty" "${KOSPUBLISH_FILE}")"
 ARTIFACTSTORE="$(jq -r ".artifactstore" "${KOSPUBLISH_FILE}")"
 STUDIO2="$(jq -r ".studio2" "${KOSPUBLISH_FILE}")"
+UNRELEASABLE="$(jq -r ".unreleasable" "${KOSPUBLISH_FILE}")"
 
 # sanity checks
-if [[ "$ID" == "null" || "$KAB" == "null" || "$ARTIFACTSTORE" == "null" ]]; then
+if [[ "$KAB" == "null" || "$ARTIFACTSTORE" == "null" ]]; then
   echo "$PROGNAME ERROR: null field in kospublish file [ id=$ID, kab=$KAB, artifactstore=$ARTIFACTSTORE ]"
   exit 1
 fi
@@ -153,7 +162,7 @@ if [[ "$AUTOMATION_CHECK_BYPASS" == "1" || "$GITHUB_ACTIONS" == "true" || "$USER
   kos_upload_artifact "${KAB}" "${ARTIFACTSTORE}" "${REMOTE_FILENAME}"
 
   # register the artifact with the Studio Server
-  publish_artifact "$ID" "$TAGS" "$KAB" "$ARTIFACTSTORE" "$REMOTE_FILENAME" "$STUDIO2"
+  publish_artifact "$ID" "$TAGS" "$KAB" "$ARTIFACTSTORE" "$REMOTE_FILENAME" "$STUDIO2" "$UNRELEASABLE"
 else
   echo "WARNING: Automation not detected.  bypassing upload/publish."
   echo "   set AUTOMATION_CHECK_BYPASS=1 to bypass check"
