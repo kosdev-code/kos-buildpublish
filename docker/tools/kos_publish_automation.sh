@@ -224,6 +224,7 @@ function publish_artifact_per_configfile() {
     echo
     echo "-- kos-publish --"
     echo "$0 ${art_name} [${art_qualifier}] : ${art_filename}, ${art_artstore} : unreleasable= ${art_unreleasable}"
+    set -x
     # getFilename populates FILE_TO_PUBLISH with the exact file we're going to publish
     get_filename "${art_filename}"
 
@@ -249,6 +250,7 @@ function publish_artifact_per_configfile() {
     kos_upload_artifact "${FILE_TO_PUBLISH}" "${art_artstore}" "${REMOTE_FILENAME}"
 
     publish_artifact "${ARTIFACT_NAME}" "${art_qualifier}" "${FILE_TO_PUBLISH}" "${art_artstore}" "${REMOTE_FILENAME}" "${ART_PUBLISH_SERVER}" "${art_unreleasable}"
+    set +x
   done
 
 }
