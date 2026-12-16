@@ -236,9 +236,17 @@ function publish_artifact_per_configfile() {
       fi
     fi
 
+    KAB=$(kabtool -l "${FILE_TO_PUBLISH}")
+    echo "KAB: "
+    echo "${KAB}" | head -n 10
+    NAME=$(echo "$KAB" | grep -m 1 'Name')
+    echo "NAME=${NAME}"
+    F2=$(echo "${NAME}" | cut -d ':' -f2)
+    echo "F2=${F2}"
+
     # Get the artifact name from the kab
-    ARTIFACT_NAME=$(kabtool -l "${FILE_TO_PUBLISH}" | grep -m 1 'Name' | cut -d ':' -f2)
-    ARTIFACT_NAME=$(echo "${ARTIFACT_NAME}" | sed 's/[[:space:]]*//;s/[[:space:]]*$//')
+    ARTIFACT_NAME=$(echo "${F2}" | sed 's/[[:space:]]*//;s/[[:space:]]*$//')
+    echo "ARTIFACT_NAME=$ARTIFACT_NAME"
 
     # replace with artifact name if provided
     if [[ "$art_name" != "null" ]]; then
