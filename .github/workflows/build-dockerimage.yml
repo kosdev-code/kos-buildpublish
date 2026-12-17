@@ -2,6 +2,8 @@ name: Create and publish docker image
 on:
    push:
       branches: ['dockerimage']
+      
+   workflow_dispatch:
 
 env:
     REGISTRY: ghcr.io
