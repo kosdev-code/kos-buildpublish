@@ -34,26 +34,30 @@ function publish_artifact() {
   local REPO="$4"
   local REMOTE_FILENAME="$5"
   local PUBLISH_SERVER="$6"
-  local UNRELEASABLE="$7" # Boolean for if this artifact is releasable or not
-  local UNRELEASABLE_FLAG
+  local IS_UNRELEASABLE="$7" # Boolean for if this artifact is releasable or not
+  local IS_PRIVATE="$8"
 
+  local FLAGS
   ARTSTORE_FILENAME="$HOME/.kosbuild/artifactstores/${REPO}.json"
   # get the container and token
   ARTSTORE_APIKEY="$(jq -r '.["studio-apikey"]' "${ARTSTORE_FILENAME}")"
   ARTSTORE_MARKETPLACE="$(jq -r '.["marketplace"]' "${ARTSTORE_FILENAME}")"
   if [ "${ARTSTORE_MARKETPLACE}" == "true" ]; then
     IS_MARKETPLACE="--marketplace"
+    FLAGS="$FLAGS --marketplace"
   else
     unset IS_MARKETPLACE
   fi
 
-  if [ "$UNRELEASABLE" = "true" ]; then
-    UNRELEASABLE_FLAG="-u"
-  else
-    unset UNRELEASABLE_FLAG
+  if [ "$IS_UNRELEASABLE" = "true" ]; then
+    FLAGS="$FLAGS -u"
   fi
 
-  echo "publish artifact: ${ID}, ${ART_QUALIFIER}, ${FILENAME}, ${REPO} ${REMOTE_FILENAME} ${UNRELEASABLE_FLAG}"
+  if [ "$IS_PRIVATE" = "true" ]; then
+    FLAGS="$FLAGS -p"
+  fi
+
+  echo "publish artifact: ${ID}, ${ART_QUALIFIER}, ${FILENAME}, ${REPO} ${REMOTE_FILENAME} ${IS_UNRELEASABLE}"
 
   # default publish
   if [ "${ARTSTORE_APIKEY}" == "null" ]; then
@@ -64,7 +68,7 @@ function publish_artifact() {
       publishtool -a "${ARTSTORE_APIKEY}" -n "${ID}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} "${FILENAME}"
     else
       echo "Publishing against KOS Studio 2 server."
-      publishtool2 --server="$PUBLISH_SERVER" -a "${ARTSTORE_APIKEY}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} ${UNRELEASABLE_FLAG} "${FILENAME}"
+      publishtool2 --server="$PUBLISH_SERVER" -a "${ARTSTORE_APIKEY}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" "${FLAGS}" "${FILENAME}"
     fi
     echo
   fi
@@ -87,7 +91,7 @@ function publish_artifact() {
       # publish to the additional server
       if [ "${SERVER_API_KEY}" != "null" ]; then
         echo "-- publish artifact to ${SERVER} -- "
-        publishtool --server="${SERVER}" -a "${SERVER_API_KEY}" -n "${ID}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} "${FILENAME}"
+        publishtool2 --server="${SERVER}" -a "${SERVER_API_KEY}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" "${FLAGS}" "${FILENAME}"
         echo
       fi
     done
@@ -200,6 +204,7 @@ function publish_artifact_per_configfile() {
     art_artstore=$(jq -r ".artifacts[$i].artifactstore" "${CFGFILE}")
     art_qualifier=$(jq -r ".artifacts[$i].qualifier" "${CFGFILE}")
     art_unreleasable=$(jq -r ".artifacts[$i].unreleasable" "${CFGFILE}")
+    art_private=$(jq -r ".artifacts[$i].private" "${CFGFILE}")
     art_server=$(jq -r ".artifacts[$i].server" "${CFGFILE}")
     REMOTE_FILENAME="$(jq -r ".artifacts[$i].remote_filename" "${CFGFILE}")"
 
@@ -253,7 +258,7 @@ function publish_artifact_per_configfile() {
     # upload the artifact to the repo
     kos_upload_artifact "${FILE_TO_PUBLISH}" "${art_artstore}" "${REMOTE_FILENAME}"
 
-    publish_artifact "${ARTIFACT_NAME}" "${art_qualifier}" "${FILE_TO_PUBLISH}" "${art_artstore}" "${REMOTE_FILENAME}" "${ART_PUBLISH_SERVER}" "${art_unreleasable}"
+    publish_artifact "${ARTIFACT_NAME}" "${art_qualifier}" "${FILE_TO_PUBLISH}" "${art_artstore}" "${REMOTE_FILENAME}" "${ART_PUBLISH_SERVER}" "${art_unreleasable}" "${art_private}"
   done
 
 }

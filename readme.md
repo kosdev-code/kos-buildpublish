@@ -72,6 +72,7 @@ Each key is described below:
     artifacts.qualifier: [OPTIONAL]- qualifier used for publishing.  This defaults to "any" if not specified.
     artifacts.server: [OPTIONAL]- specifies the server to publish against used to point to studio2 server @ studiotwo.kosdev.com
     artifacts.unreleasable: [optional] A boolean that specifies if this instance of this artifact is releasable, for instance a 1.0.x version shouldn't be released whereas a 1.0.0 should.
+    artifacts.private: [optional] A boolean that specifies if this instance of this artifact should only be visibile to the publishing organization defaults to false.
 
 You are welcome to extend this file as you see fit. Please prefix any additional fields you add with 'extra_' to maintain forwards compatibility.
 
