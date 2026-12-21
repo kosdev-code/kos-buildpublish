@@ -1,11 +1,11 @@
-# Use the Azul Zulu base image for Java 17
-FROM azul/zulu-openjdk:17 as java
+# Use the Azul Zulu base image for Java 25
+FROM azul/zulu-openjdk:25 AS java
 
 # Create a new stage for Node.js
-FROM node:lts as node
+FROM node:26 AS node
 
 # Set environment variables for Java
-ENV JAVA_HOME=/usr/lib/jvm/zulu17
+ENV JAVA_HOME=/usr/lib/jvm/zulu25
 ENV PATH=$JAVA_HOME/bin:$PATH
 
 # The node Docker import includes a user node.  We don't need this and it gets in our way.  So we delete this user.
