@@ -61,8 +61,10 @@ function publish_artifact() {
   local REPO="$4"
   local REMOTE_FILENAME="$5"
   local STUDIO2="$6"
-  local UNRELEASABLE="$7" # Boolean for if this artifact is releasable or not
-  local UNRELEASABLE_FLAG
+  local IS_UNRELEASABLE="$7" # Boolean for if this artifact is releasable or not
+  local IS_PRIVATE="$8"
+
+  local FLAGS
 
   ARTSTORE_FILENAME="$HOME/.kosbuild/artifactstores/${REPO}.json"
   # get the container and token
@@ -74,13 +76,15 @@ function publish_artifact() {
     unset IS_MARKETPLACE
   fi
 
-  if [ "$UNRELEASABLE" = "true" ]; then
-    UNRELEASABLE_FLAG="-u"
-  else
-    unset UNRELEASABLE_FLAG
+  if [ "$IS_UNRELEASABLE" = "true" ]; then
+    FLAGS="$FLAGS -u"
   fi
 
-  echo "publish artifact: ${ID}, ${ART_QUALIFIER}, ${FILENAME}, ${REPO} ${REMOTE_FILENAME} ${UNRELEASABLE_FLAG}"
+  if [ "$IS_PRIVATE" = "true" ]; then
+    FLAGS="$FLAGS -p"
+  fi
+
+  echo "publish artifact: ${ID}, ${ART_QUALIFIER}, ${FILENAME}, ${REPO} ${REMOTE_FILENAME} ${IS_UNRELEASABLE}"
 
   local STUDIO2_SERVER="wss://studio2.kosdev.com"
 
@@ -93,7 +97,7 @@ function publish_artifact() {
       publishtool -a "${ARTSTORE_APIKEY}" -n "${ID}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} "${FILENAME}"
     else
       echo "Publishing against KOS Studio 2 server."
-      publishtool2 --server="$STUDIO2_SERVER" -a "${ARTSTORE_APIKEY}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} ${UNRELEASABLE_FLAG} "${FILENAME}"
+      publishtool2 --server="$STUDIO2_SERVER" -a "${ARTSTORE_APIKEY}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" "${FLAGS}" ${IS_MARKETPLACE} "${FILENAME}"
     fi
     echo
   fi
@@ -116,7 +120,7 @@ function publish_artifact() {
       # publish to the additional server
       if [ "${SERVER_API_KEY}" != "null" ]; then
         echo "-- publish artifact to ${SERVER} -- "
-        publishtool --server="${SERVER}" -a "${SERVER_API_KEY}" -n "${ID}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} "${FILENAME}"
+        publishtool2 --server="${SERVER}" -a "${SERVER_API_KEY}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" "${FLAGS}" "${FILENAME}"
         echo
       fi
     done
@@ -136,6 +140,7 @@ TAGS="$(jq -r ".tags // empty" "${KOSPUBLISH_FILE}")"
 ARTIFACTSTORE="$(jq -r ".artifactstore" "${KOSPUBLISH_FILE}")"
 STUDIO2="$(jq -r ".studio2" "${KOSPUBLISH_FILE}")"
 UNRELEASABLE="$(jq -r ".unreleasable" "${KOSPUBLISH_FILE}")"
+IS_PRIVATE="$(jq -r ".private" "${KOSPUBLISH_FILE}")"
 
 # sanity checks
 if [[ "$KAB" == "null" || "$ARTIFACTSTORE" == "null" ]]; then
@@ -162,7 +167,7 @@ if [[ "$AUTOMATION_CHECK_BYPASS" == "1" || "$GITHUB_ACTIONS" == "true" || "$USER
   kos_upload_artifact "${KAB}" "${ARTIFACTSTORE}" "${REMOTE_FILENAME}"
 
   # register the artifact with the Studio Server
-  publish_artifact "$ID" "$TAGS" "$KAB" "$ARTIFACTSTORE" "$REMOTE_FILENAME" "$STUDIO2" "$UNRELEASABLE"
+  publish_artifact "$ID" "$TAGS" "$KAB" "$ARTIFACTSTORE" "$REMOTE_FILENAME" "$STUDIO2" "$UNRELEASABLE" "$IS_PRIVATE"
 else
   echo "WARNING: Automation not detected.  bypassing upload/publish."
   echo "   set AUTOMATION_CHECK_BYPASS=1 to bypass check"
