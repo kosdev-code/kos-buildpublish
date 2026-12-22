@@ -32,6 +32,7 @@ function handleSecrets() {
 
     export KOSBUILD_EASY_AUTOMATION=1
     load_easy_automation_secrets.sh "${BUILD_DEF}"
+    export -n STUDIO_APIKEY
     return
   else
     export KOSBUILD_EASY_AUTOMATION=0
