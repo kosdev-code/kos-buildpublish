@@ -12,15 +12,15 @@
 # - $HOME/.kosbuild/artifactstores/<artifactstore>.json: JSON file with artifact store configuration
 
 DEFAULT_STUDIO_SERVER="https://studio.kosdev.com"
-LOCAL_TEST_SERVER="host.docker.internal:8080"
+#LOCAL_TEST_SERVER="host.docker.internal:8080"
 SERVER=${DEFAULT_STUDIO_SERVER}
 
 BUILD_DEF=$1
 
 #setup npmrc
-touch $HOME/.npmrc
+touch "$HOME/.npmrc"
 echo "//npm.pkg.github.com/:_authToken=${GITHUB_AUTH_TOKEN}
-@kosdev-code:registry=https://npm.pkg.github.com/" >>$HOME/.npmrc
+@kosdev-code:registry=https://npm.pkg.github.com/" >>"$HOME/.npmrc"
 
 #Get keyset from server used to sign the artifacts
 # Set default build definition file
@@ -59,41 +59,8 @@ else
       exit 1
     fi
 
-  # Check if default_keyset starts with "prod."
-  elif [[ "${default_keyset}" == prod.* ]]; then
-    echo "Processing prod keyset..."
-
-    # Check for KOSBUILD_SECRET_PASSWORD
-    if [ -z "${KOSBUILD_SECRET_PASSWORD}" ]; then
-      echo "ERROR: KOSBUILD_SECRET_PASSWORD not defined"
-      exit 1
-    fi
-
-    # Get the production keyset URL
-    PROD_URL="${SERVER}/api/buildAutomation/keyset/prod/url?apiKey=${STUDIO_APIKEY}"
-
-    # Perform curl request to get encrypted zip file link
-    zip_link=$(curl -s "${PROD_URL}" | jq -r ".data")
-
-    if [ -z "${zip_link}" ] || [ "${zip_link}" == "null" ]; then
-      echo "ERROR: Failed to get download link"
-      exit 1
-    fi
-
-    # Download the encrypted zip file
-    temp_zip="/tmp/prod_keyset.zip"
-    curl "${zip_link}" -o "${temp_zip}"
-
-    # Extract with 7zip using the secret password
-    7z x "${temp_zip}" -p"${KOSBUILD_SECRET_PASSWORD}" -o"$HOME/.kosbuild/keysets/"
-
-    mv "$HOME/.kosbuild/keysets/"* "$HOME/.kosbuild/keysets/${default_keyset}.keyset" 2>/dev/null || true
-
-    # Clean up temporary zip file
-    rm -f "${temp_zip}"
-
   else
-    echo "Unknown keyset type: ${default_keyset}, must start with 'test.' or 'prod.'"
+    echo "Unknown keyset type: ${default_keyset}, must start with 'test.'"
     exit 1
   fi
 fi
