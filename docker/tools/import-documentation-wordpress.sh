@@ -45,14 +45,14 @@ fi
 # Expose filename to later steps
 echo "CHANGED_FILES_FILE=$CHANGED_FILES_FILE" >>"$GITHUB_ENV"
 
-# Call importer for each file individually
-# while IFS='|' read -r status file; do
-#
-#   args=(-f "$file" -u "$WP_BASE_URL" -w "$WP_USERNAME" -p "$WP_APP_PASSWORD" -k "$WP_MD_KEY")
-#   [ -n "${WP_PROXY:-}" ] && args+=(-x "$WP_PROXY")
-#   [ -n "${WP_PROXY_PASS:-}" ] && args+=(-y "$WP_PROXY_PASS")
-#   [ "$status" = "Del" ] && args+=(-d true)
-#
-#   java -cp /usr/local/lib/wp-importer.jar com.kondra.importer.WordpressImporterTool "${args[@]}" </dev/null
-#
-# done <"$CHANGED_FILES_FILE"
+Call importer for each file individually
+while IFS='|' read -r status file; do
+
+  args=(-f "$file" -u "$WP_BASE_URL" -w "$WP_USERNAME" -p "$WP_APP_PASSWORD" -k "$WP_MD_KEY")
+  [ -n "${WP_PROXY:-}" ] && args+=(-x "$WP_PROXY")
+  [ -n "${WP_PROXY_PASS:-}" ] && args+=(-y "$WP_PROXY_PASS")
+  [ "$status" = "Del" ] && args+=(-d true)
+
+  java -cp /usr/local/lib/wp-importer.jar com.kondra.importer.WordpressImporterTool "${args[@]}" </dev/null
+
+done <"$CHANGED_FILES_FILE"
