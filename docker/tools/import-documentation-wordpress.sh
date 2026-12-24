@@ -45,7 +45,7 @@ fi
 # Expose filename to later steps
 echo "CHANGED_FILES_FILE=$CHANGED_FILES_FILE" >>"$GITHUB_ENV"
 
-Call importer for each file individually
+#Call importer for each file individually
 while IFS='|' read -r status file; do
 
   args=(-f "$file" -u "$WP_BASE_URL" -w "$WP_USERNAME" -p "$WP_APP_PASSWORD" -k "$WP_MD_KEY")
