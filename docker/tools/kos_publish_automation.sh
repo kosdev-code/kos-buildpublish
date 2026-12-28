@@ -91,7 +91,7 @@ function publish_artifact() {
       # publish to the additional server
       if [ "${SERVER_API_KEY}" != "null" ]; then
         echo "-- publish artifact to ${SERVER} -- "
-        publishtool2 --server="${SERVER}" -a "${SERVER_API_KEY}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" "${FLAGS}" "${FILENAME}"
+        publishtool -a "${ARTSTORE_APIKEY}" -n "${ID}" -q "${ART_QUALIFIER}" -r "${REPO}" -l "${REMOTE_FILENAME}" ${IS_MARKETPLACE} "${FILENAME}"
         echo
       fi
     done
